@@ -54,7 +54,7 @@ function defaultFusionRules(){
 const activityChannels = ['微信小程序(852)', '同程android(434)', '同程IOS(433)'];
 const legacySubBusinessMap = {打车:'接机',接送机:'送机',租车:'接站'};
 let records = (JSON.parse(localStorage.getItem('smartSubsidyRecords') || 'null') || mockActivities)
-  .map(({cashbackActivity, ab, experiment, groups, ...item}) => ({...item,
+  .map(({cashbackActivity, ab, experiment, groups, confirmInventoryLimited, ...item}) => ({...item,
     type:'代金券',
     subBusiness:legacySubBusinessMap[item.subBusiness] || item.subBusiness,
     subBusinesses:item.subBusinesses || [legacySubBusinessMap[item.subBusiness] || item.subBusiness].filter(Boolean),
@@ -184,8 +184,8 @@ function bindListEvents(){
     if(op==='log') openLog(id);
   }
 }
-function defaultForm(){return {id:'',name:'',scene:'regular',fusion:defaultFusionRules(),begin:'2026-08-15T00:00',end:'2026-09-30T23:59',channels:[],subBusinesses:['接机'],priority:50,inventory:100000,confirmInventory:100000,inventoryLimited:false,confirmInventoryLimited:false,userLimit:1,dailyLimited:true,dayLimit:1,type:'代金券',couponActivity:promotionOptions[0],notifyUsers:[deepClone(mockEmployees[0])],oldDiscountLeft:0,oldDiscountRight:1,oldPrices:[{left:0,right:50,cap:8,confirmCap:8}]};}
-function recordToForm(r){const f=defaultForm();Object.assign(f,deepClone(r));f.inventoryLimited=r.inventoryLimited??true;f.confirmInventoryLimited=r.confirmInventoryLimited??true;f.channels=r.channels||[r.channel].filter(Boolean);f.subBusinesses=r.subBusinesses||[legacySubBusinessMap[r.subBusiness]||r.subBusiness].filter(Boolean);return f}
+function defaultForm(){return {id:'',name:'',scene:'regular',fusion:defaultFusionRules(),begin:'2026-08-15T00:00',end:'2026-09-30T23:59',channels:[],subBusinesses:['接机'],priority:50,inventory:100000,confirmInventory:100000,inventoryLimited:false,userLimit:1,dailyLimited:true,dayLimit:1,type:'代金券',couponActivity:promotionOptions[0],notifyUsers:[deepClone(mockEmployees[0])],oldDiscountLeft:0,oldDiscountRight:1,oldPrices:[{left:0,right:50,cap:8,confirmCap:8}]};}
+function recordToForm(r){const f=defaultForm();Object.assign(f,deepClone(r));f.inventoryLimited=r.inventoryLimited??true;f.channels=r.channels||[r.channel].filter(Boolean);f.subBusinesses=r.subBusinesses||[legacySubBusinessMap[r.subBusiness]||r.subBusiness].filter(Boolean);return f}
 function openForm(mode,id=''){
   currentMode=mode;currentId=id;activeGroup=0;
   window.formData=mode==='add'?defaultForm():recordToForm(records.find(x=>x.id===id));
@@ -213,11 +213,10 @@ function renderForm(){
       <div class="form-row"><label id="participationLimitLabel">参与次数/库存限制:</label><div class="input-wrap"><div class="check-group" role="group" aria-labelledby="participationLimitLabel">
         <label class="check"><input type="checkbox" data-limit="dailyLimited" ${f.dailyLimited?'checked':''} ${ro}>每人每日参与次数</label>
         <label class="check"><input type="checkbox" data-limit="inventoryLimited" ${f.inventoryLimited?'checked':''} ${ro}>总库存</label>
-        <label class="check"><input type="checkbox" data-limit="confirmInventoryLimited" ${f.confirmInventoryLimited?'checked':''} ${ro}>确认总库存</label>
       </div></div></div>
       ${f.dailyLimited?`<div class="form-row"><label class="required">每人每日参与次数:</label><div class="input-wrap"><div class="number-stepper"><button type="button" data-day-step="-1" ${ro}>−</button><input data-bind="dayLimit" type="number" min="1" value="${f.dayLimit}" ${ro}><button type="button" data-day-step="1" ${ro}>＋</button></div></div></div>`:''}
-      ${f.inventoryLimited?`<div class="form-row"><label class="required">总库存:</label><div class="input-wrap"><div class="number-stepper stock-stepper"><button type="button" data-stock-step="inventory:-1" ${ro}>−</button><input data-bind="inventory" type="number" min="0" value="${f.inventory}" ${ro}><button type="button" data-stock-step="inventory:1" ${ro}>＋</button></div><span class="inline-tip">元</span></div></div>`:''}
-      ${f.confirmInventoryLimited?`<div class="form-row"><label class="required">确认总库存:</label><div class="input-wrap"><div class="number-stepper stock-stepper"><button type="button" data-stock-step="confirmInventory:-1" ${ro}>−</button><input data-bind="confirmInventory" type="number" min="0" value="${f.confirmInventory}" ${ro}><button type="button" data-stock-step="confirmInventory:1" ${ro}>＋</button></div><span class="inline-tip">元</span></div></div>`:''}
+      ${f.inventoryLimited?`<div class="form-row"><label class="required">总库存:</label><div class="input-wrap"><div class="number-stepper stock-stepper"><button type="button" data-stock-step="inventory:-1" ${ro}>−</button><input data-bind="inventory" type="number" min="0" value="${f.inventory}" ${ro}><button type="button" data-stock-step="inventory:1" ${ro}>＋</button></div><span class="inline-tip">元</span></div></div>
+      <div class="form-row"><label class="required">确认总库存:</label><div class="input-wrap"><div class="number-stepper stock-stepper"><button type="button" data-stock-step="confirmInventory:-1" ${ro}>−</button><input data-bind="confirmInventory" type="number" min="0" value="${f.confirmInventory}" ${ro}><button type="button" data-stock-step="confirmInventory:1" ${ro}>＋</button></div><span class="inline-tip">元</span></div></div>`:''}
     </div></div></div>
     <div class="card"><div class="card-title">策略配置</div><div class="form-card-body">
       <div class="form-grid"><div class="form-row"><label>策略类型:</label><div class="input-wrap"><div class="radio-group"><label class="radio"><input type="radio" checked disabled>人工策略</label><label class="radio"><input type="radio" disabled>算法策略</label></div></div></div>
@@ -328,8 +327,10 @@ function validateForm(f){
   if(!f.subBusinesses.length) return '请至少选择一个子业务';
   if(!f.channels.some(channel=>activityChannels.includes(channel))) return '请至少选择一个活动渠道';
   if(f.dailyLimited&&(+f.dayLimit<1||!Number.isInteger(+f.dayLimit))) return '每人每日参与次数必须为大于0的整数';
-  if(f.inventoryLimited&&(!Number.isFinite(+f.inventory)||+f.inventory<0)) return '总库存必须为大于或等于0的数值';
-  if(f.confirmInventoryLimited&&(!Number.isFinite(+f.confirmInventory)||+f.confirmInventory<0)) return '确认总库存必须为大于或等于0的数值';
+  if(f.inventoryLimited){
+    if(!Number.isFinite(+f.inventory)||+f.inventory<0) return '总库存必须为大于或等于0的数值';
+    if(!Number.isFinite(+f.confirmInventory)||+f.confirmInventory<0) return '确认总库存必须为大于或等于0的数值';
+  }
   if(!f.notifyUsers.length) return '请至少选择一名通知人';
   if(f.scene==='fusion') return validateFusionRules(f.fusion);
   return '';
