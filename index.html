@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>用车智能补贴配置</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">M</span>营销活动管理平台</div>
+      <div class="operator">营销运营中心&nbsp;&nbsp; 卢堯燚</div>
+    </header>
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="menu-section">活动信息配置</div>
+        <button class="menu-item active" data-nav="config"><span>▣</span> 用车智能补贴</button>
+        <button class="menu-item" data-nav="data"><span>▦</span> 补贴数据查询</button>
+      </aside>
+      <main class="content">
+        <section id="listView"></section>
+        <section id="formView" class="hidden"></section>
+        <section id="dataView" class="hidden"></section>
+      </main>
+    </div>
+    <div id="modalRoot"></div>
+    <div id="toast" class="toast"></div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
