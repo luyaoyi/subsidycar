@@ -105,12 +105,12 @@ function renderData(){
           <input id="dStartDate" aria-label="发券开始时间" type="datetime-local" step="1" value="2026-11-24T11:05:46"><span>至</span>
           <input id="dEndDate" aria-label="发券结束时间" type="datetime-local" step="1" value="2026-12-01T11:05:46">
         </div></div>
-        <div class="field"><label for="dScene">下单场景</label><select id="dScene"><option value="">全部</option>${Object.entries(orderScenes).map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></div>
+        <div class="field"><label for="dScene">补贴场景</label><select id="dScene"><option value="">全部</option>${Object.entries(orderScenes).map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></div>
       </div>
       <div class="query-actions"><button type="submit" class="btn primary-plain small">⌕ 查询</button><button type="button" id="dReset" class="btn primary-plain small">↻ 重置</button></div>
     </form>
     <div class="query-help">ⓘ 发券时间必填，最多查询 7 天数据</div>
-    <div class="table-wrap"><table class="records-table"><thead><tr><th>序号</th><th>活动code</th><th>补贴券名称</th><th>用户mid</th><th>渠道</th><th>下单场景</th><th>子业务类型</th><th>补贴券面额</th><th>发券时间</th><th>券号</th><th>订单号</th><th>临时单号</th><th>补贴券状态</th><th>唯一标识</th></tr></thead><tbody id="dataBody"></tbody></table></div>
+    <div class="table-wrap"><table class="records-table"><thead><tr><th>序号</th><th>活动code</th><th>补贴券名称</th><th>用户mid</th><th>渠道</th><th>补贴场景</th><th>子业务类型</th><th>补贴券面额</th><th>发券时间</th><th>券号</th><th>订单号</th><th>临时单号</th><th>补贴券状态</th><th>唯一标识</th></tr></thead><tbody id="dataBody"></tbody></table></div>
     <div class="pager data-pager">
       <span>共 <span id="dataTotalCount">0</span> 条</span>
       <select id="dPageSize" aria-label="每页条数"><option value="5">5条/页</option><option value="10" selected>10条/页</option><option value="20">20条/页</option><option value="50">50条/页</option></select>
@@ -221,7 +221,7 @@ function renderForm(){
     </div></div></div>
     <div class="card"><div class="card-title">策略配置</div><div class="form-card-body">
       <div class="form-grid"><div class="form-row"><label>策略类型:</label><div class="input-wrap"><div class="radio-group"><label class="radio"><input type="radio" checked disabled>人工策略</label><label class="radio"><input type="radio" disabled>算法策略</label></div></div></div>
-      <div class="form-row"><label id="orderSceneLabel" class="required">下单场景:</label><div class="input-wrap"><div class="radio-group" role="radiogroup" aria-labelledby="orderSceneLabel">
+      <div class="form-row"><label id="orderSceneLabel" class="required">补贴场景:</label><div class="input-wrap"><div class="radio-group" role="radiogroup" aria-labelledby="orderSceneLabel">
         <label class="radio"><input type="radio" name="orderScene" value="regular" ${!isFusion?'checked':''} ${ro}>常规下单</label>
         <label class="radio"><input type="radio" name="orderScene" value="fusion" ${isFusion?'checked':''} ${ro}>网顺融合</label>
       </div></div></div>
@@ -249,7 +249,7 @@ function renderExperimentControls(f,ro){
 function renderFusionRules(fusion,ro){
   const rule=fusion.ab?fusion.groups[activeGroup]:fusion.common;
   return `
-    <div class="info-tip">下单时，若接送价 − 网约车价 &gt; 网约车接送合理价差，则按实际价差补贴，最高补贴至补贴上限。</div>
+    <div class="info-tip">网顺融合补贴场景下，下单时若接送价 − 网约车价 &gt; 网约车接送合理价差，则按实际价差补贴，最高补贴至补贴上限。</div>
     <div class="form-grid fusion-interval"><div class="form-row">
       <label class="required" for="fusionInterval">补贴间隔:</label>
       <div class="input-wrap"><div class="fusion-number"><input id="fusionInterval" data-fusion-interval type="number" min="1" max="9999" step="1" required value="${fusion.interval}" ${ro}><span>分钟</span></div><div class="tip">本次和下一次发券的间隔</div></div>
