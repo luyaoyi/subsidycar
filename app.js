@@ -51,7 +51,7 @@ function defaultFusionRules(){
     interval:''
   };
 }
-const activityChannels = ['微信小程序(852)', '同程android(434)', '同程IOS(433)'];
+const activityChannels = ['微信小程序(852)', '同程android(434)', '同程IOS(433)', '鸿蒙APP(10212)'];
 const legacySubBusinessMap = {打车:'接机',接送机:'送机',租车:'接站'};
 let records = (JSON.parse(localStorage.getItem('smartSubsidyRecords') || 'null') || mockActivities)
   .map(({cashbackActivity, ab, experiment, groups, confirmInventoryLimited, ...item}) => ({...item,
@@ -251,7 +251,7 @@ function renderFusionRules(fusion,ro){
     <div class="info-tip">网顺融合补贴场景下，下单时若接送价 − 网约车价 &gt; 网约车接送合理价差，则按实际价差补贴，最高补贴至补贴上限。</div>
     <div class="form-grid fusion-interval"><div class="form-row">
       <label class="required" for="fusionInterval">补贴间隔:</label>
-      <div class="input-wrap"><div class="fusion-number"><input id="fusionInterval" data-fusion-interval type="number" min="1" max="9999" step="1" required value="${fusion.interval}" ${ro}><span>分钟</span></div><div class="tip">本次和下一次发券的间隔</div></div>
+      <div class="input-wrap"><div class="fusion-number"><input id="fusionInterval" data-fusion-interval type="number" min="0" max="9999" step="1" required value="${fusion.interval}" ${ro}><span>分钟</span></div><div class="tip">本次和下一次发券的间隔</div></div>
     </div></div>
     ${renderExperimentControls(fusion,ro)}
     ${!fusion.ab||rule.enabled?`<div class="form-grid fusion-amounts">
@@ -336,8 +336,8 @@ function validateForm(f){
   return '';
 }
 function validateFusionRules(fusion){
-  if(!Number.isInteger(fusion.interval)||fusion.interval<1||fusion.interval>9999){
-    return '补贴间隔须为 1～9999 的整数（分钟）';
+  if(!Number.isInteger(fusion.interval)||fusion.interval<0||fusion.interval>9999){
+    return '补贴间隔须为 0～9999 的整数（分钟）';
   }
   const rules=fusion.ab?fusion.groups.filter(group=>group.enabled):[fusion.common];
   const validAmount=value=>Number.isInteger(value)&&value>=1&&value<=999;
