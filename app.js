@@ -45,7 +45,7 @@ function defaultFusionRules(){
   const blankRule = () => ({gap:'', cap:''});
   return {
     ab:false,
-    experiment:'EXP_CAR_SUBSIDY_202608',
+    experiment:'',
     groups:['A组','B组','Z组'].map(name=>({name, enabled:true, ...blankRule()})),
     common:blankRule(),
     interval:''
@@ -54,7 +54,7 @@ function defaultFusionRules(){
 const activityChannels = ['微信小程序(852)', '同程android(434)', '同程IOS(433)', '鸿蒙APP(10212)'];
 const legacySubBusinessMap = {打车:'接机',接送机:'送机',租车:'接站'};
 let records = (JSON.parse(localStorage.getItem('smartSubsidyRecords') || 'null') || mockActivities)
-  .map(({cashbackActivity, ab, experiment, groups, confirmInventoryLimited, ...item}) => ({...item,
+  .map(({cashbackActivity, ab, experiment, groups, confirmInventoryLimited, inventoryLimited, ...item}) => ({...item,
     type:'代金券',
     subBusiness:legacySubBusinessMap[item.subBusiness] || item.subBusiness,
     subBusinesses:item.subBusinesses || [legacySubBusinessMap[item.subBusiness] || item.subBusiness].filter(Boolean),
@@ -167,7 +167,7 @@ function renderDataPage(page){
 function applyFilter(){
   const code=$('#qCode')?.value.trim()||'', name=$('#qName')?.value.trim()||'', status=$('#qStatus')?.value||'';
   const rows=records.filter(x=>(!code||x.id.includes(code))&&(!name||x.name.includes(name))&&(!status||x.status===status));
-  $('#listBody').innerHTML=rows.length?rows.map((x,i)=>`<tr><td>${i+1}</td><td>${x.id}</td><td>${x.name}</td><td>${(x.channels||[x.channel]).join('、')}</td><td>${(x.subBusinesses||[x.subBusiness]).join('、')}</td><td>${x.inventoryLimited===false?'不限':fmtMoney(x.inventory)}</td><td>${x.inventoryLimited===false?'—':fmtMoney(x.remain)}</td><td><span class="${statusClass(x.status)}"><i class="status-dot"></i>${statusLabel(x.status)}</span></td><td>${x.operator}</td><td>${x.updated}</td><td class="ops">${x.status==='draft'?`<button class="link" data-op="publish" data-id="${x.id}">发布</button>`:''}${x.status==='published'?`<button class="link danger" data-op="offline" data-id="${x.id}">下线</button>`:`<button class="link" data-op="edit" data-id="${x.id}">编辑</button>`}<button class="link" data-op="view" data-id="${x.id}">查看</button>${x.inventoryLimited===false?'':`<button class="link" data-op="stock" data-id="${x.id}">补充库存</button>`}<button class="link" data-op="log" data-id="${x.id}">日志</button></td></tr>`).join(''):`<tr><td colspan="11" class="empty">暂无数据</td></tr>`;
+  $('#listBody').innerHTML=rows.length?rows.map((x,i)=>`<tr><td>${i+1}</td><td>${x.id}</td><td>${x.name}</td><td>${(x.channels||[x.channel]).join('、')}</td><td>${(x.subBusinesses||[x.subBusiness]).join('、')}</td><td>${fmtMoney(x.inventory)}</td><td>${fmtMoney(x.remain)}</td><td><span class="${statusClass(x.status)}"><i class="status-dot"></i>${statusLabel(x.status)}</span></td><td>${x.operator}</td><td>${x.updated}</td><td class="ops">${x.status==='draft'?`<button class="link" data-op="publish" data-id="${x.id}">发布</button>`:''}${x.status==='published'?`<button class="link danger" data-op="offline" data-id="${x.id}">下线</button>`:`<button class="link" data-op="edit" data-id="${x.id}">编辑</button>`}<button class="link" data-op="view" data-id="${x.id}">查看</button><button class="link" data-op="stock" data-id="${x.id}">补充库存</button><button class="link" data-op="log" data-id="${x.id}">日志</button></td></tr>`).join(''):`<tr><td colspan="11" class="empty">暂无数据</td></tr>`;
   $('#totalCount').textContent=rows.length;
 }
 function bindListEvents(){
@@ -184,8 +184,8 @@ function bindListEvents(){
     if(op==='log') openLog(id);
   }
 }
-function defaultForm(){return {id:'',name:'',scene:'regular',fusion:defaultFusionRules(),begin:'2026-08-15T00:00',end:'2026-09-30T23:59',channels:[],subBusinesses:['接机'],priority:50,inventory:100000,confirmInventory:100000,inventoryLimited:false,userLimit:1,dailyLimited:true,dayLimit:1,type:'代金券',couponActivity:promotionOptions[0],notifyUsers:[deepClone(mockEmployees[0])],oldDiscountLeft:0,oldDiscountRight:1,oldPrices:[{left:0,right:50,cap:8,confirmCap:8}]};}
-function recordToForm(r){const f=defaultForm();Object.assign(f,deepClone(r));f.inventoryLimited=r.inventoryLimited??true;f.channels=r.channels||[r.channel].filter(Boolean);f.subBusinesses=r.subBusinesses||[legacySubBusinessMap[r.subBusiness]||r.subBusiness].filter(Boolean);return f}
+function defaultForm(){return {id:'',name:'',scene:'regular',regular:{ab:false,experiment:'',groups:[]},fusion:defaultFusionRules(),begin:'2026-08-15T00:00',end:'2026-09-30T23:59',channels:[],subBusinesses:['接机'],priority:50,inventory:100000,confirmInventory:100000,userLimit:1,dailyLimited:true,dayLimit:1,type:'代金券',couponActivity:promotionOptions[0],notifyUsers:[deepClone(mockEmployees[0])],oldDiscountLeft:0,oldDiscountRight:1,oldPrices:[{left:0,right:50,cap:8,confirmCap:8}]};}
+function recordToForm(r){const f=defaultForm();Object.assign(f,deepClone(r));f.channels=r.channels||[r.channel].filter(Boolean);f.subBusinesses=r.subBusinesses||[legacySubBusinessMap[r.subBusiness]||r.subBusiness].filter(Boolean);return f}
 function openForm(mode,id=''){
   currentMode=mode;currentId=id;activeGroup=0;
   window.formData=mode==='add'?defaultForm():recordToForm(records.find(x=>x.id===id));
@@ -210,13 +210,12 @@ function renderForm(){
       <div class="form-row"><label for="activityPriority">优先级:</label><div class="input-wrap"><div class="compact-number"><input id="activityPriority" data-bind="priority" type="number" value="${f.priority}" ${ro}><span class="tip">数值越大越优先</span></div></div></div>
     </div></div></div>
     <div class="card"><div class="card-title">库存与参与次数</div><div class="form-card-body"><div class="participation-config">
-      <div class="form-row"><label id="participationLimitLabel">参与次数/库存限制:</label><div class="input-wrap"><div class="check-group" role="group" aria-labelledby="participationLimitLabel">
+      <div class="form-row"><label id="participationLimitLabel">参与次数限制:</label><div class="input-wrap"><div class="check-group" role="group" aria-labelledby="participationLimitLabel">
         <label class="check"><input type="checkbox" data-limit="dailyLimited" ${f.dailyLimited?'checked':''} ${ro}>每人每日参与次数</label>
-        <label class="check"><input type="checkbox" data-limit="inventoryLimited" ${f.inventoryLimited?'checked':''} ${ro}>总库存</label>
       </div></div></div>
       ${f.dailyLimited?`<div class="form-row"><label class="required">每人每日参与次数:</label><div class="input-wrap"><div class="number-stepper"><button type="button" data-day-step="-1" ${ro}>−</button><input data-bind="dayLimit" type="number" min="1" value="${f.dayLimit}" ${ro}><button type="button" data-day-step="1" ${ro}>＋</button></div></div></div>`:''}
-      ${f.inventoryLimited?`<div class="form-row"><label class="required">总库存:</label><div class="input-wrap"><div class="number-stepper stock-stepper"><button type="button" data-stock-step="inventory:-1" ${ro}>−</button><input data-bind="inventory" type="number" min="0" value="${f.inventory}" ${ro}><button type="button" data-stock-step="inventory:1" ${ro}>＋</button></div><span class="inline-tip">元</span></div></div>
-      <div class="form-row"><label class="required">确认总库存:</label><div class="input-wrap"><div class="number-stepper stock-stepper"><button type="button" data-stock-step="confirmInventory:-1" ${ro}>−</button><input data-bind="confirmInventory" type="number" min="0" value="${f.confirmInventory}" ${ro}><button type="button" data-stock-step="confirmInventory:1" ${ro}>＋</button></div><span class="inline-tip">元</span></div></div>`:''}
+      <div class="form-row"><label class="required">总库存:</label><div class="input-wrap"><div class="number-stepper stock-stepper"><button type="button" data-stock-step="inventory:-1" ${ro}>−</button><input data-bind="inventory" type="number" min="0" required value="${f.inventory}" ${ro}><button type="button" data-stock-step="inventory:1" ${ro}>＋</button></div><span class="inline-tip">元</span></div></div>
+      <div class="form-row"><label class="required">确认总库存:</label><div class="input-wrap"><div class="number-stepper stock-stepper"><button type="button" data-stock-step="confirmInventory:-1" ${ro}>−</button><input data-bind="confirmInventory" type="number" min="0" required value="${f.confirmInventory}" ${ro}><button type="button" data-stock-step="confirmInventory:1" ${ro}>＋</button></div><span class="inline-tip">元</span></div></div>
     </div></div></div>
     <div class="card"><div class="card-title">策略配置</div><div class="form-card-body">
       <div class="form-grid"><div class="form-row"><label>策略类型:</label><div class="input-wrap"><div class="radio-group"><label class="radio"><input type="radio" checked disabled>人工策略</label><label class="radio"><input type="radio" disabled>算法策略</label></div></div></div>
@@ -239,11 +238,27 @@ function renderForm(){
   </div>`;
   bindFormEvents();
 }
-function renderOldRules(f,ro){return `<div class="form-grid"><div class="form-row full"><label class="required">已享受优惠比例:</label><div class="input-wrap"><div class="two-inputs discount-range"><input aria-label="优惠比例下限" data-bind="oldDiscountLeft" type="number" value="${f.oldDiscountLeft}" ${ro}><span>～</span><input aria-label="优惠比例上限" data-bind="oldDiscountRight" type="number" value="${f.oldDiscountRight}" ${ro}></div><div class="tip">已享受优惠比例 = 优惠金额 / 总票价，满足区间才享受补贴，左闭右开</div></div></div><div class="form-row full"><label>是否接入AB实验:</label><div class="input-wrap"><div class="radio-group"><label class="radio"><input type="radio" ${ro}>是</label><label class="radio"><input type="radio" checked ${ro}>否</label></div></div></div></div><h4>价格区间</h4><table class="old-rule-table"><thead><tr><th>序号</th><th>最小券前价（包含）</th><th>最大券前价（不包含）</th><th>优惠金额上限</th><th>确认优惠金额上限</th></tr></thead><tbody>${f.oldPrices.map((x,i)=>`<tr><td>${i+1}</td><td><input data-old="${i}.left" type="number" value="${x.left}" ${ro}></td><td><input data-old="${i}.right" type="number" value="${x.right}" ${ro}></td><td><input data-old="${i}.cap" type="number" value="${x.cap}" ${ro}></td><td><input data-old="${i}.confirmCap" type="number" value="${x.confirmCap}" ${ro}></td></tr>`).join('')}</tbody></table>${currentMode!=='view'?'<button class="btn primary small" data-add-old><span class="plus">＋</span>添加价格区间</button>':''}`}
-function renderExperimentControls(f,ro){
-  const g=f.groups[activeGroup];
-  return `  <div class="form-grid"><div class="form-row full"><label>是否接入AB实验:</label><div class="input-wrap"><div class="radio-group"><label class="radio"><input name="ab" type="radio" value="1" ${f.ab?'checked':''} ${ro}>是</label><label class="radio"><input name="ab" type="radio" value="0" ${!f.ab?'checked':''} ${ro}>否</label></div></div></div></div>
-  ${f.ab?`<div class="experiment-bar"><strong>AB实验</strong><select data-rule-experiment ${ro}>${['EXP_CAR_SUBSIDY_202608','EXP_CAR_CASHBACK_202609'].map(experiment=>`<option ${f.experiment===experiment?'selected':''}>${experiment}</option>`).join('')}</select><span class="tip">选择实验后自动获取分组</span></div><div class="tabs">${f.groups.map((x,i)=>`<button type="button" class="tab ${i===activeGroup?'active':''}" data-group="${i}" aria-pressed="${i===activeGroup}">${x.name}${x.name==='Z组'?'（兜底）':''}</button>`).join('')}</div><div class="form-row"><label>当前组是否补贴:</label><div class="input-wrap"><div class="radio-group"><label class="radio"><input name="groupEnabled" type="radio" value="1" ${g.enabled?'checked':''} ${ro}>是</label><label class="radio"><input name="groupEnabled" type="radio" value="0" ${!g.enabled?'checked':''} ${ro}>否</label></div></div></div>`:''}`;
+function renderOldRules(f,ro){return `<div class="form-grid"><div class="form-row full"><label class="required">已享受优惠比例:</label><div class="input-wrap"><div class="two-inputs discount-range"><input aria-label="优惠比例下限" data-bind="oldDiscountLeft" type="number" value="${f.oldDiscountLeft}" ${ro}><span>～</span><input aria-label="优惠比例上限" data-bind="oldDiscountRight" type="number" value="${f.oldDiscountRight}" ${ro}></div><div class="tip">已享受优惠比例 = 优惠金额 / 总票价，满足区间才享受补贴，左闭右开</div></div></div></div>${renderExperimentControls(f.regular,ro,'regular')}<h4>价格区间</h4><table class="old-rule-table"><thead><tr><th>序号</th><th>最小券前价（包含）</th><th>最大券前价（不包含）</th><th>优惠金额上限</th><th>确认优惠金额上限</th></tr></thead><tbody>${f.oldPrices.map((x,i)=>`<tr><td>${i+1}</td><td><input data-old="${i}.left" type="number" value="${x.left}" ${ro}></td><td><input data-old="${i}.right" type="number" value="${x.right}" ${ro}></td><td><input data-old="${i}.cap" type="number" value="${x.cap}" ${ro}></td><td><input data-old="${i}.confirmCap" type="number" value="${x.confirmCap}" ${ro}></td></tr>`).join('')}</tbody></table>${currentMode!=='view'?'<button class="btn primary small" data-add-old><span class="plus">＋</span>添加价格区间</button>':''}`}
+function renderExperimentControls(settings,ro,scene='fusion'){
+  const group=settings.groups[activeGroup];
+  const tabs=settings.groups.map(({name},index)=>{
+    if(scene==='regular') return `<span class="tab">${name}</span>`;
+    return `<button type="button" class="tab ${index===activeGroup?'active':''}" data-group="${index}" aria-pressed="${index===activeGroup}">${name}${name==='Z组'?'（兜底）':''}</button>`;
+  }).join('');
+  return `<div class="form-grid"><div class="form-row full"><label>是否接入AB实验:</label><div class="input-wrap"><div class="radio-group">
+    <label class="radio"><input name="ab" type="radio" value="1" ${settings.ab?'checked':''} ${ro}>是</label>
+    <label class="radio"><input name="ab" type="radio" value="0" ${!settings.ab?'checked':''} ${ro}>否</label>
+  </div></div></div></div>
+  ${settings.ab?`<div class="experiment-bar">
+    <label for="ruleExperiment">AB实验</label><input id="ruleExperiment" type="text" data-rule-experiment placeholder="请输入 AB 实验标识" ${ro}>
+    ${ro?'':'<button type="button" class="btn primary-plain" data-fetch-groups>获取分组</button>'}
+  </div>
+  ${settings.experiment?`<div data-experiment-results><div class="tabs">${tabs}</div>
+    ${scene==='fusion'?`<div class="form-row"><label>当前组是否补贴:</label><div class="input-wrap"><div class="radio-group">
+      <label class="radio"><input name="groupEnabled" type="radio" value="1" ${group.enabled?'checked':''} ${ro}>是</label>
+      <label class="radio"><input name="groupEnabled" type="radio" value="0" ${!group.enabled?'checked':''} ${ro}>否</label>
+    </div></div></div>`:''}
+  </div>`:''}`:''}`;
 }
 function renderFusionRules(fusion,ro){
   const rule=fusion.ab?fusion.groups[activeGroup]:fusion.common;
@@ -254,10 +269,10 @@ function renderFusionRules(fusion,ro){
       <div class="input-wrap"><div class="fusion-number"><input id="fusionInterval" data-fusion-interval type="number" min="0" max="9999" step="1" required value="${fusion.interval}" ${ro}><span>分钟</span></div><div class="tip">本次和下一次发券的间隔</div></div>
     </div></div>
     ${renderExperimentControls(fusion,ro)}
-    ${!fusion.ab||rule.enabled?`<div class="form-grid fusion-amounts">
+    ${fusion.ab&&!fusion.experiment?'':!fusion.ab||rule.enabled?`<div class="form-grid fusion-amounts" ${fusion.ab?'data-experiment-results':''}>
       <div class="form-row"><label class="required" for="fusionGap">网约车接送合理价差:</label><div class="input-wrap"><div class="fusion-number"><input id="fusionGap" data-fusion-rule="gap" type="number" inputmode="numeric" min="1" max="999" step="1" required value="${rule.gap}" ${ro}><span>元</span></div></div></div>
       <div class="form-row"><label class="required" for="fusionCap">补贴上限:</label><div class="input-wrap"><div class="fusion-number"><input id="fusionCap" data-fusion-rule="cap" type="number" inputmode="numeric" min="1" max="999" step="1" required value="${rule.cap}" ${ro}><span>元</span></div></div></div>
-    </div>`:'<div class="empty">当前分组配置为不补贴</div>'}`;
+    </div>`:'<div class="empty" data-experiment-results>当前分组配置为不补贴</div>'}`;
 }
 function renderNotifySelector(f,ro){return `<div class="notify-selector"><div class="notify-control">${f.notifyUsers.map(user=>`<span class="person-tag">${user.name}（${user.code}）${currentMode!=='view'?`<button type="button" data-remove-notify="${user.code}">×</button>`:''}</span>`).join('')}<input id="notifySearch" placeholder="输入姓名或工号搜索" autocomplete="off" ${ro}></div><div id="notifySuggestions" class="notify-suggestions hidden"></div><div class="tip">支持输入姓名或工号，可选择多人</div></div>`}
 function renderCheckboxGroup(field,options,values,ro){
@@ -273,6 +288,21 @@ function updateNotifySuggestions(keyword){
 function bindFormEvents(){
   formView.onclick=e=>{
     if(e.target.closest('[data-back]')) return showList();
+    if(e.target.dataset.fetchGroups!==undefined){
+      syncInputs();
+      const scene=window.formData.scene;
+      const settings=window.formData[scene];
+      if(!settings.experimentInput) return toast('请输入 AB 实验标识',true);
+      if(settings.experiment!==settings.experimentInput){
+        const groups=defaultFusionRules().groups;
+        settings.groups=scene==='fusion'?groups:groups.map(({name})=>({name,amount:''}));
+        settings.experiment=settings.experimentInput;
+      }
+      activeGroup=0;
+      renderForm();
+      toast('已获取分组');
+      return;
+    }
     if(e.target.dataset.group!==undefined){syncInputs();activeGroup=+e.target.dataset.group;renderForm()}
     if(e.target.dataset.addOld!==undefined){syncInputs();window.formData.oldPrices.push({left:0,right:100,cap:10,confirmCap:10});renderForm()}
     if(e.target.dataset.dayStep!==undefined){syncInputs();window.formData.dayLimit=Math.max(1,(+window.formData.dayLimit||1)+(+e.target.dataset.dayStep));renderForm()}
@@ -288,7 +318,7 @@ function bindFormEvents(){
       activeGroup=0;
       renderForm();
     }
-    if(e.target.name==='ab'){syncInputs();window.formData.fusion.ab=e.target.value==='1';activeGroup=0;renderForm()}
+    if(e.target.name==='ab'){syncInputs();window.formData[window.formData.scene].ab=e.target.value==='1';activeGroup=0;renderForm()}
     if(e.target.name==='groupEnabled'){syncInputs();window.formData.fusion.groups[activeGroup].enabled=e.target.value==='1';renderForm()}
     if(e.target.dataset.limit){
       syncInputs();
@@ -304,12 +334,23 @@ function bindFormEvents(){
       }
     }
   };
+  const experiment=formView.querySelector('[data-rule-experiment]');
+  if(experiment){
+    const settings=window.formData[window.formData.scene];
+    experiment.value=settings.experimentInput??settings.experiment;
+    const syncGroupVisibility=()=>{
+      const waiting=experiment.value.trim()!==settings.experiment;
+      formView.querySelectorAll('[data-experiment-results]').forEach(element=>{element.hidden=waiting});
+    };
+    experiment.oninput=syncGroupVisibility;
+    syncGroupVisibility();
+  }
   const notifySearch=$('#notifySearch');if(notifySearch&&!notifySearch.disabled){notifySearch.onfocus=()=>updateNotifySuggestions(notifySearch.value.trim());notifySearch.oninput=()=>updateNotifySuggestions(notifySearch.value.trim())}
 }
 function syncInputs(){
-  const settings=window.formData.fusion;
+  const settings=window.formData[window.formData.scene];
   const experiment=formView.querySelector('[data-rule-experiment]');
-  if(experiment) settings.experiment=experiment.value;
+  if(experiment) settings.experimentInput=experiment.value.trim();
   const interval=formView.querySelector('[data-fusion-interval]');
   if(interval){
     settings.interval=interval.value===''?'':interval.valueAsNumber;
@@ -318,7 +359,11 @@ function syncInputs(){
       rule[el.dataset.fusionRule]=el.value===''?'':el.valueAsNumber;
     });
   }
-  formView.querySelectorAll('[data-bind]').forEach(el=>window.formData[el.dataset.bind]=el.type==='number'?+el.value:el.value);
+  formView.querySelectorAll('[data-bind]').forEach(el=>{
+    const field=el.dataset.bind;
+    const isStockField=field==='inventory'||field==='confirmInventory';
+    window.formData[field]=el.type==='number'&&(!isStockField||el.value!=='')?+el.value:el.value;
+  });
   formView.querySelectorAll('[data-old]').forEach(el=>{const [i,k]=el.dataset.old.split('.');window.formData.oldPrices[i][k]=+el.value});
 }
 function validateForm(f){
@@ -327,11 +372,13 @@ function validateForm(f){
   if(!f.subBusinesses.length) return '请至少选择一个子业务';
   if(!f.channels.some(channel=>activityChannels.includes(channel))) return '请至少选择一个活动渠道';
   if(f.dailyLimited&&(+f.dayLimit<1||!Number.isInteger(+f.dayLimit))) return '每人每日参与次数必须为大于0的整数';
-  if(f.inventoryLimited){
-    if(!Number.isFinite(+f.inventory)||+f.inventory<0) return '总库存必须为大于或等于0的数值';
-    if(!Number.isFinite(+f.confirmInventory)||+f.confirmInventory<0) return '确认总库存必须为大于或等于0的数值';
-  }
+  if(!Number.isFinite(f.inventory)||f.inventory<0) return '请填写总库存，金额须大于或等于0';
+  if(!Number.isFinite(f.confirmInventory)||f.confirmInventory<0) return '请填写确认总库存，金额须大于或等于0';
   if(!f.notifyUsers.length) return '请至少选择一名通知人';
+  const settings=f[f.scene];
+  if(settings.ab&&(!settings.experiment||(settings.experimentInput??settings.experiment)!==settings.experiment)){
+    return '请输入 AB 实验标识并获取分组';
+  }
   if(f.scene==='fusion') return validateFusionRules(f.fusion);
   return '';
 }
