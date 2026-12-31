@@ -15,7 +15,12 @@ const mockEmployees = [
   {code:'115836',name:'周雨',department:'营销活动运营'}
 ];
 const orderScenes = {regular:'常规下单', fusion:'网顺融合', append:'追加场景'};
-let backendVersion=document.getElementById('backendVersion').value;
+const versionSelect=document.getElementById('backendVersion');
+const requestedVersion=new URLSearchParams(window.location.search).get('version');
+if(requestedVersion && [...versionSelect.options].some(option=>option.value===requestedVersion)){
+  versionSelect.value=requestedVersion;
+}
+let backendVersion=versionSelect.value;
 function visibleScenes(){
   return Object.entries(orderScenes).filter(([value])=>value!=='append'||backendVersion==='append');
 }
@@ -695,7 +700,7 @@ function openStock(id){const r=records.find(x=>x.id===id);modalRoot.innerHTML=`<
 function openLog(id){const r=records.find(x=>x.id===id);modalRoot.innerHTML=`<div class="modal-mask"><div class="modal"><div class="modal-header">操作日志 - ${id}<button class="modal-close" data-close>×</button></div><div class="modal-body"><div class="log-item"><div class="log-time">${r.updated}</div><div class="log-title">${r.operator} ${r.status==='draft'?'保存配置':'更新配置'}</div><div class="tip">${r.premiumVersion?'补贴方式':'补贴类型'}：${r.type}；当前状态：${statusLabel(r.status)}</div></div><div class="log-item"><div class="log-time">2026-08-01 10:16:08</div><div class="log-title">系统 创建配置</div><div class="tip">配置编号：${id}</div></div></div><div class="modal-footer"><button class="btn primary" data-close>关闭</button></div></div></div>`;bindModal()}
 function bindModal(){modalRoot.onclick=e=>{if(e.target.dataset.close!==undefined)modalRoot.innerHTML='';if(e.target.dataset.stockConfirm){const n=+$('#stockAmount').value;if(!n||n<=0)return toast('请输入大于0的补充金额',true);const r=records.find(x=>x.id===e.target.dataset.stockConfirm);r.inventory+=n;r.remain+=n;saveRecords();modalRoot.innerHTML='';applyFilter();toast('库存补充成功')}}}
 document.querySelectorAll('[data-nav]').forEach(item=>item.addEventListener('click',()=>item.dataset.nav==='data'?showData():showList()));
-$('#backendVersion').onchange=e=>{
+versionSelect.onchange=e=>{
   const editing=!formView.classList.contains('hidden');
   if(editing) syncInputs();
   backendVersion=e.target.value;
