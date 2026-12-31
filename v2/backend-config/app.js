@@ -104,7 +104,7 @@ function normalizePremiumRules(settings){
   });
   settings.tiers=settings.tiers.map(tier=>convertTier(tier,tier.common??tier));
 }
-const allowedSubsidies={regular:['regular','premium'],fusion:['fusion']};
+const allowedSubsidies={regular:['regular','premium'],fusion:['fusion','premium']};
 function alignSubsidyWithScene(form){
   if(backendVersion!=='premium') return;
   const options=allowedSubsidies[form.scene];
@@ -326,7 +326,7 @@ function renderSubsidyTypes(f,ro){
         <input name="subsidyType" type="radio" value="${key}" ${f.subsidyType===key?'checked':''} ${restricted?'disabled':ro}>${label}
       </label>`;
     }).join('')}
-    <span class="tip">${f.scene==='fusion'?'网顺融合仅支持差额补贴':'常规下单支持券前价补贴和溢价补贴'}</span>
+    <span class="tip">${f.scene==='fusion'?'网顺融合支持差额补贴和溢价补贴':'常规下单支持券前价补贴和溢价补贴'}</span>
   </div></div></div>`;
 }
 function renderPaymentMethod(payment){
@@ -629,7 +629,7 @@ function validateForm(f){
   if(!Number.isFinite(f.confirmInventory)||f.confirmInventory<0) return '请填写确认总库存，金额须大于或等于0';
   if(!f.notifyUsers.length) return '请至少选择一名通知人';
   if(backendVersion==='premium'&&!allowedSubsidies[f.scene]?.includes(f.subsidyType)){
-    return f.scene==='fusion'?'网顺融合仅支持差额补贴':'常规下单请选择券前价补贴或溢价补贴';
+    return f.scene==='fusion'?'网顺融合请选择差额补贴或溢价补贴':'常规下单请选择券前价补贴或溢价补贴';
   }
   const settings=f[ruleScene(f)];
   if(settings.ab&&(!settings.experiment||(settings.experimentInput??settings.experiment)!==settings.experiment)){
