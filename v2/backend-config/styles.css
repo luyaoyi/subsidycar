@@ -74,9 +74,5 @@ button,input,select{font:inherit}
 .data-pager .page-btn{height:24px;min-width:24px;margin:0 2px;cursor:pointer}
 .data-pager .page-btn:disabled{opacity:.5;cursor:default}
 
-.topbar-controls,.version-control{display:flex;align-items:center;gap:12px}
-.topbar-controls{gap:22px}
-.version-control{color:#606266;font-size:13px}
-.version-control select{height:30px;padding:0 8px;border:1px solid #dcdfe6;border-radius:3px;background:#fff;color:#303133}
 
 [data-experiment-results][hidden]{display:none}
