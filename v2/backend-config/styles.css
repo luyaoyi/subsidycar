@@ -130,3 +130,5 @@ button,input,select{font:inherit}
 }
 .product-options .check { padding: 7px 12px; white-space: nowrap; }
 .product-options .check:hover { background: var(--blue-soft); }
+
+.radio.restricted-type { color: #909399; cursor: not-allowed; }

@@ -104,6 +104,11 @@ function normalizePremiumRules(settings){
   });
   settings.tiers=settings.tiers.map(tier=>convertTier(tier,tier.common??tier));
 }
+function restrictDifferenceSubsidy(form){
+  if(backendVersion!=='premium'||form.scene==='fusion'||form.subsidyType!=='fusion') return;
+  form.subsidyType='regular';
+  toast('差额补贴仅支持网顺融合，已切换为券前价补贴');
+}
 function paymentFor(subsidyType){
   return subsidyType==='premium'?'立减':'代金券';
 }
@@ -250,6 +255,7 @@ function recordToForm(r){const f=defaultForm();Object.assign(f,deepClone(r));nor
 function openForm(mode,id=''){
   currentMode=mode;currentId=id;activeGroup=0;
   window.formData=mode==='add'?defaultForm():recordToForm(records.find(x=>x.id===id));
+  if(mode==='edit') restrictDifferenceSubsidy(window.formData);
   listView.classList.add('hidden');dataView.classList.add('hidden');formView.classList.remove('hidden');renderForm();window.scrollTo(0,0);
 }
 function renderForm(){
@@ -311,7 +317,13 @@ function renderForm(){
 }
 function renderSubsidyTypes(f,ro){
   return `<div class="form-row full"><label class="required">补贴类型:</label><div class="input-wrap"><div class="radio-group">
-    ${Object.entries(subsidyTypes).map(([key,label])=>`<label class="radio"><input name="subsidyType" type="radio" value="${key}" ${f.subsidyType===key?'checked':''} ${ro}>${label}</label>`).join('')}
+    ${Object.entries(subsidyTypes).map(([key,label])=>{
+      const restricted=key==='fusion'&&f.scene!=='fusion';
+      return `<label class="radio ${restricted?'restricted-type':''}">
+        <input name="subsidyType" type="radio" value="${key}" ${f.subsidyType===key?'checked':''} ${restricted?'disabled':ro}>${label}
+      </label>`;
+    }).join('')}
+    ${f.scene==='fusion'?'':'<span class="tip">差额补贴仅支持网顺融合</span>'}
   </div></div></div>`;
 }
 function renderPaymentMethod(payment){
@@ -532,6 +544,7 @@ function bindFormEvents(){
     if(e.target.name==='orderScene'){
       syncInputs();
       window.formData.scene=e.target.value;
+      restrictDifferenceSubsidy(window.formData);
       activeGroup=0;
       renderForm();
     }
@@ -618,6 +631,7 @@ function validateForm(f){
     return '请输入 AB 实验标识并获取分组';
   }
   if(backendVersion==='premium'){
+    if(f.subsidyType==='fusion'&&f.scene!=='fusion') return '差额补贴仅支持网顺融合';
     if(f.cityLimited&&!f.departureCity&&!f.arrivalCity) return '请至少选择一个出发城市或到达城市';
     if(paymentFor(f.subsidyType)==='代金券'&&!f.couponActivity) return '请选择发券活动';
   }
@@ -709,7 +723,10 @@ versionSelect.onchange=e=>{
     const form=window.formData;
     const unavailable=form.scene==='append'&&backendVersion!=='append'||form.premiumVersion&&backendVersion!=='premium';
     if(unavailable) showList();
-    else renderForm();
+    else{
+      if(currentMode!=='view') restrictDifferenceSubsidy(form);
+      renderForm();
+    }
   }else if(!dataView.classList.contains('hidden')){
     const scene=$('#dScene').value;
     $('#dScene').innerHTML='<option value="">全部</option>'+visibleScenes().map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
