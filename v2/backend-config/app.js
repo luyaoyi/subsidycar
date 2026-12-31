@@ -15,6 +15,10 @@ const mockEmployees = [
   {code:'115836',name:'周雨',department:'营销活动运营'}
 ];
 const orderScenes = {regular:'常规下单', fusion:'网顺融合', append:'追加场景'};
+let backendVersion=document.getElementById('backendVersion').value;
+function visibleScenes(){
+  return Object.entries(orderScenes).filter(([value])=>value!=='append'||backendVersion==='append');
+}
 const mockSubsidyData = [
   ['2026-11-30 19:55:40','regular','接站',77,'已作废'],
   ['2026-11-30 19:55:32','fusion','接站',30,'已作废'],
@@ -67,7 +71,8 @@ function normalizeAppendRules(settings){
 function selectedAppendRule(settings){
   return settings.ab?settings.groups[activeGroup]:settings.common;
 }
-const subBusinessOptions = ['接机','送机','接站','送站','顺风车','即时专车','预约专车'];
+const currentSubBusinesses = ['接机','送机','接站','送站'];
+const appendSubBusinesses = [...currentSubBusinesses,'顺风车','即时专车','预约专车'];
 const activityChannels = ['微信小程序(852)', '同程android(434)', '同程IOS(433)', '鸿蒙APP(10212)'];
 const legacySubBusinessMap = {打车:'接机',接送机:'送机',租车:'接站'};
 let records = (JSON.parse(localStorage.getItem('smartSubsidyRecords') || 'null') || mockActivities)
@@ -122,7 +127,7 @@ function renderData(){
           <input id="dStartDate" aria-label="发券开始时间" type="datetime-local" step="1" value="2026-11-24T11:05:46"><span>至</span>
           <input id="dEndDate" aria-label="发券结束时间" type="datetime-local" step="1" value="2026-12-01T11:05:46">
         </div></div>
-        <div class="field"><label for="dScene">补贴场景</label><select id="dScene"><option value="">全部</option>${Object.entries(orderScenes).map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></div>
+        <div class="field"><label for="dScene">补贴场景</label><select id="dScene"><option value="">全部</option>${visibleScenes().map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></div>
       </div>
       <div class="query-actions"><button type="submit" class="btn primary-plain small">⌕ 查询</button><button type="button" id="dReset" class="btn primary-plain small">↻ 重置</button></div>
     </form>
@@ -183,7 +188,7 @@ function renderDataPage(page){
 }
 function applyFilter(){
   const code=$('#qCode')?.value.trim()||'', name=$('#qName')?.value.trim()||'', status=$('#qStatus')?.value||'';
-  const rows=records.filter(x=>(!code||x.id.includes(code))&&(!name||x.name.includes(name))&&(!status||x.status===status));
+  const rows=records.filter(x=>(backendVersion==='append'||x.scene!=='append')&&(!code||x.id.includes(code))&&(!name||x.name.includes(name))&&(!status||x.status===status));
   $('#listBody').innerHTML=rows.length?rows.map((x,i)=>`<tr><td>${i+1}</td><td>${x.id}</td><td>${x.name}</td><td>${(x.channels||[x.channel]).join('、')}</td><td>${(x.subBusinesses||[x.subBusiness]).join('、')}</td><td>${fmtMoney(x.inventory)}</td><td>${fmtMoney(x.remain)}</td><td><span class="${statusClass(x.status)}"><i class="status-dot"></i>${statusLabel(x.status)}</span></td><td>${x.operator}</td><td>${x.updated}</td><td class="ops">${x.status==='draft'?`<button class="link" data-op="publish" data-id="${x.id}">发布</button>`:''}${x.status==='published'?`<button class="link danger" data-op="offline" data-id="${x.id}">下线</button>`:`<button class="link" data-op="edit" data-id="${x.id}">编辑</button>`}<button class="link" data-op="view" data-id="${x.id}">查看</button><button class="link" data-op="stock" data-id="${x.id}">补充库存</button><button class="link" data-op="log" data-id="${x.id}">日志</button></td></tr>`).join(''):`<tr><td colspan="11" class="empty">暂无数据</td></tr>`;
   $('#totalCount').textContent=rows.length;
 }
@@ -222,7 +227,7 @@ function renderForm(){
         <input aria-label="结束时间" data-bind="end" type="datetime-local" value="${f.end}" ${ro}>
       </div></div></div>
       <div class="form-row"><label>业务类型:</label><div class="input-wrap"><label class="radio"><input type="radio" checked disabled>用车</label></div></div>
-      <div class="form-row"><label class="required">业务子类型:</label><div class="input-wrap">${renderCheckboxGroup('subBusinesses',subBusinessOptions,f.subBusinesses,ro)}</div></div>
+      <div class="form-row"><label class="required">业务子类型:</label><div class="input-wrap">${renderCheckboxGroup('subBusinesses',backendVersion==='append'?appendSubBusinesses:currentSubBusinesses,f.subBusinesses,ro)}</div></div>
       <div class="form-row"><label class="required">活动渠道:</label><div class="input-wrap">${renderCheckboxGroup('channels',activityChannels,f.channels,ro)}${legacyChannels.length?`<div class="tip" data-legacy-channels>原活动渠道：${legacyChannels.join('、')}${ro?'':'。请在上方重新选择。'}</div>`:''}</div></div>
       <div class="form-row"><label for="activityPriority">优先级:</label><div class="input-wrap"><div class="compact-number"><input id="activityPriority" data-bind="priority" type="number" value="${f.priority}" ${ro}><span class="tip">数值越大越优先</span></div></div></div>
     </div></div></div>
@@ -237,7 +242,7 @@ function renderForm(){
     <div class="card"><div class="card-title">策略配置</div><div class="form-card-body">
       <div class="form-grid"><div class="form-row"><label>策略类型:</label><div class="input-wrap"><div class="radio-group"><label class="radio"><input type="radio" checked disabled>人工策略</label><label class="radio"><input type="radio" disabled>算法策略</label></div></div></div>
       <div class="form-row"><label id="orderSceneLabel" class="required">补贴场景:</label><div class="input-wrap"><div class="radio-group" role="radiogroup" aria-labelledby="orderSceneLabel">
-        ${Object.entries(orderScenes).map(([value,label])=>`<label class="radio"><input type="radio" name="orderScene" value="${value}" ${f.scene===value?'checked':''} ${ro}>${label}</label>`).join('')}
+        ${visibleScenes().map(([value,label])=>`<label class="radio"><input type="radio" name="orderScene" value="${value}" ${f.scene===value?'checked':''} ${ro}>${label}</label>`).join('')}
       </div></div></div>
       <div class="form-row full"><label>条件限制:</label><div class="input-wrap"><div class="check-group"><label class="check"><input type="checkbox" ${ro}>接送新老用户</label><label class="check"><input type="checkbox" ${ro}>用车时段</label><label class="check"><input type="checkbox" checked ${ro}>提前预订时间</label><label class="check"><input type="checkbox" ${ro}>先知人群</label></div></div></div></div>
       <div class="card subsidy-rules"><div class="card-title">智能补贴规则</div><div class="form-card-body">${isFusion?renderFusionRules(f.fusion,ro):f.scene==='append'?renderAppendRules(f.append,ro):renderOldRules(f,ro)}</div></div>
@@ -450,4 +455,19 @@ function openStock(id){const r=records.find(x=>x.id===id);modalRoot.innerHTML=`<
 function openLog(id){const r=records.find(x=>x.id===id);modalRoot.innerHTML=`<div class="modal-mask"><div class="modal"><div class="modal-header">操作日志 - ${id}<button class="modal-close" data-close>×</button></div><div class="modal-body"><div class="log-item"><div class="log-time">${r.updated}</div><div class="log-title">${r.operator} ${r.status==='draft'?'保存配置':'更新配置'}</div><div class="tip">补贴类型：${r.type}；当前状态：${statusLabel(r.status)}</div></div><div class="log-item"><div class="log-time">2026-08-01 10:16:08</div><div class="log-title">系统 创建配置</div><div class="tip">配置编号：${id}</div></div></div><div class="modal-footer"><button class="btn primary" data-close>关闭</button></div></div></div>`;bindModal()}
 function bindModal(){modalRoot.onclick=e=>{if(e.target.dataset.close!==undefined)modalRoot.innerHTML='';if(e.target.dataset.stockConfirm){const n=+$('#stockAmount').value;if(!n||n<=0)return toast('请输入大于0的补充金额',true);const r=records.find(x=>x.id===e.target.dataset.stockConfirm);r.inventory+=n;r.remain+=n;saveRecords();modalRoot.innerHTML='';applyFilter();toast('库存补充成功')}}}
 document.querySelectorAll('[data-nav]').forEach(item=>item.addEventListener('click',()=>item.dataset.nav==='data'?showData():showList()));
+$('#backendVersion').onchange=e=>{
+  backendVersion=e.target.value;
+  if(!formView.classList.contains('hidden')){
+    syncInputs();
+    if(backendVersion==='current'&&window.formData.scene==='append') showList();
+    else renderForm();
+  }else if(!dataView.classList.contains('hidden')){
+    const scene=$('#dScene').value;
+    $('#dScene').innerHTML='<option value="">全部</option>'+visibleScenes().map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
+    $('#dScene').value=scene==='append'&&backendVersion==='current'?'':scene;
+    applyDataFilter();
+  }else{
+    applyFilter();
+  }
+};
 renderList();
