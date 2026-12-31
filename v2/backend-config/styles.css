@@ -132,3 +132,14 @@ button,input,select{font:inherit}
 .product-options .check:hover { background: var(--blue-soft); }
 
 .radio.restricted-type { color: #909399; cursor: not-allowed; }
+
+.menu-item[data-nav="direct"]:not(.hidden) { display: flex; align-items: center; padding: 11px 8px 11px 15px; white-space: nowrap; font-size: 13px; }
+.direct-table { min-width: 860px; }
+.direct-table th, .direct-table td { white-space: nowrap; padding: 10px 7px; }
+.direct-table .money { text-align: right; font-variant-numeric: tabular-nums; }
+@media(max-width:1150px) {
+  .menu-item[data-nav="direct"] { padding-left: 4px; font-size: 12px; }
+  .menu-item[data-nav="direct"] span { margin-right: 5px; }
+}
+
+.direct-note { color: #606266; font-size: 12px; margin: 6px 0 10px; }

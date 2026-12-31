@@ -161,25 +161,52 @@ function renderList(){
 function setActiveNav(nav){
   document.querySelectorAll('[data-nav]').forEach(item=>item.classList.toggle('active',item.dataset.nav===nav));
 }
+const directMenu=$('[data-nav="direct"]');
+directMenu.classList.toggle('hidden',backendVersion!=='premium');
+const mockDirectRecords=Array.from({length:36},(_,index)=>{
+  const id=String(1001+index);
+  const time=new Date(Date.UTC(2026,11,1,10,35,0)-index*4*3600000);
+  const status=['进行中','已完成','已取消','已完成'][index%4];
+  const reserved=[1250,1800,900,2250,1600][index%5];
+  const orderNo='YC2612'+id;
+  const orders=[orderNo];
+  if(index%3===0) orders.push('YC2612'+id+'01');
+  let actual=null;
+  if(status==='已完成') actual=reserved-(index%3)*100;
+  if(status==='已取消') actual=0;
+  return {
+    activityCode:['SC202612001','SC202612002','SC202612003'][index%3],
+    mid:String(23862001+index%11),orderNo,orders,
+    time:time.toISOString().slice(0,19).replace('T',' '),status,reserved,actual
+  };
+});
+function directRecordRow(item,index){
+  const money=cents=>cents===null?'—':(cents/100).toFixed(2);
+  return `<tr><td>${index+1}</td><td>${item.activityCode}</td><td>${item.mid}</td>
+    <td>${item.orderNo}</td><td>${item.orders.join('<br>')}</td><td>${item.time}</td>
+    <td>${item.status}</td><td class="money">${money(item.reserved)}</td><td class="money">${money(item.actual)}</td></tr>`;
+}
 let dataRows = [];
-function renderData(){
+function renderData(direct=false){
+  const timeLabel=direct?'参与时间':'发券时间';
+  const directHeaders=['序号','活动code','mid','参与订单号','订单列表','参与时间','订单状态','预扣立减金额（元）','实际立减金额（元）'];
   dataView.innerHTML=`
-    <div class="breadcrumb">用车补贴 <span>›</span> 发券记录</div>
+    <div class="breadcrumb">用车补贴 <span>›</span> ${direct?'动态补贴数据（立减）':'发券记录'}</div>
     <form id="dataFilters" class="data-filters">
       <div class="subsidy-data-query">
         <div class="field"><label for="dActivityCode">活动code</label><input id="dActivityCode" placeholder="请输入"></div>
         <div class="field"><label for="dMid">用户mid</label><input id="dMid" placeholder="请输入"></div>
         <div class="field"><label for="dOrderNo">订单号</label><input id="dOrderNo" placeholder="请输入"></div>
-        <div class="field date-range-field"><label class="required" for="dStartDate">发券时间</label><div class="date-range">
-          <input id="dStartDate" aria-label="发券开始时间" type="datetime-local" step="1" value="2026-11-24T11:05:46"><span>至</span>
-          <input id="dEndDate" aria-label="发券结束时间" type="datetime-local" step="1" value="2026-12-01T11:05:46">
+        <div class="field date-range-field"><label class="${direct?'':'required'}" for="dStartDate">${timeLabel}</label><div class="date-range">
+          <input id="dStartDate" aria-label="${direct?'参与':'发券'}开始时间" type="datetime-local" step="1" value="${direct?'':'2026-11-24T11:05:46'}"><span>至</span>
+          <input id="dEndDate" aria-label="${direct?'参与':'发券'}结束时间" type="datetime-local" step="1" value="${direct?'':'2026-12-01T11:05:46'}">
         </div></div>
-        <div class="field"><label for="dScene">补贴场景</label><select id="dScene"><option value="">全部</option>${visibleScenes().map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></div>
+        ${direct?'':`<div class="field"><label for="dScene">补贴场景</label><select id="dScene"><option value="">全部</option>${visibleScenes().map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></div>`}
       </div>
       <div class="query-actions"><button type="submit" class="btn primary-plain small">⌕ 查询</button><button type="button" id="dReset" class="btn primary-plain small">↻ 重置</button></div>
     </form>
-    <div class="query-help">ⓘ 发券时间必填，最多查询 7 天数据</div>
-    <div class="table-wrap"><table class="records-table"><thead><tr><th>序号</th><th>活动code</th><th>补贴券名称</th><th>用户mid</th><th>渠道</th><th>补贴场景</th><th>子业务类型</th><th>补贴券面额</th><th>发券时间</th><th>券号</th><th>订单号</th><th>临时单号</th><th>补贴券状态</th><th>唯一标识</th></tr></thead><tbody id="dataBody"></tbody></table></div>
+    ${direct?'<div class="direct-note">模拟数据 · 订单号可匹配参与订单号及订单列表中的任一订单。</div>':`<div class="query-help">ⓘ 发券时间必填，最多查询 7 天数据</div>`}
+    <div class="table-wrap"><table class="records-table ${direct?'direct-table':''}"><thead><tr>${direct?directHeaders.map(label=>`<th>${label}</th>`).join(''):`<th>序号</th><th>活动code</th><th>补贴券名称</th><th>用户mid</th><th>渠道</th><th>补贴场景</th><th>子业务类型</th><th>补贴券面额</th><th>发券时间</th><th>券号</th><th>订单号</th><th>临时单号</th><th>补贴券状态</th><th>唯一标识</th>`}</tr></thead><tbody id="dataBody"></tbody></table></div>
     <div class="pager data-pager">
       <span>共 <span id="dataTotalCount">0</span> 条</span>
       <select id="dPageSize" aria-label="每页条数"><option value="5">5条/页</option><option value="10" selected>10条/页</option><option value="20">20条/页</option><option value="50">50条/页</option></select>
@@ -200,8 +227,20 @@ function applyDataFilter(){
   const activityCode=$('#dActivityCode').value.trim();
   const mid=$('#dMid').value.trim();
   const orderNo=$('#dOrderNo').value.trim();
-  const scene=$('#dScene').value;
+  const direct=directMenu.classList.contains('active');
+  const scene=$('#dScene')?.value;
   const start=$('#dStartDate').value, end=$('#dEndDate').value;
+  if(direct){
+    if(start&&end&&start>end) return toast('参与开始时间不能晚于结束时间',true);
+    const endInclusive=end.length===16?end+':00':end;
+    dataRows=mockDirectRecords.filter(item=>{
+      const time=item.time.replace(' ','T');
+      return item.activityCode.includes(activityCode)&&item.mid.includes(mid)&&
+        item.orders.some(order=>order.includes(orderNo))&&
+        (!start||time>=start)&&(!end||time<=endInclusive);
+    });
+    return renderDataPage(1);
+  }
   if(!start||!end) return toast('请选择发券时间',true);
   const startTime=new Date(start).getTime(), endTime=new Date(end).getTime();
   if(startTime>endTime) return toast('发券开始时间不能晚于结束时间',true);
@@ -220,11 +259,16 @@ function renderDataPage(page){
   const dataPage=Math.min(pages,Math.max(1,Math.trunc(page)||1));
   const offset=(dataPage-1)*size;
   const rows=dataRows.slice(offset,offset+size);
-  $('#dataBody').innerHTML=rows.length?rows.map((item,index)=>`<tr>
+  const direct=directMenu.classList.contains('active');
+  if(direct){
+    $('#dataBody').innerHTML=rows.length?rows.map((item,index)=>directRecordRow(item,offset+index)).join(''):'<tr><td colspan="9" class="empty">暂无数据</td></tr>';
+  }else{
+    $('#dataBody').innerHTML=rows.length?rows.map((item,index)=>`<tr>
     <td>${offset+index+1}</td><td>${item.activityCode}</td><td>${item.couponName}</td><td>${item.mid}</td><td>${item.channel}</td>
     <td>${orderScenes[item.scene]||'—'}</td><td>${item.subBusiness}</td><td>${item.couponAmount}</td><td>${item.issueTime}</td>
     <td>${item.couponNo}</td><td>${item.orderNo||'—'}</td><td>${item.tempOrderNo}</td><td>${item.couponStatus||'—'}</td><td>${item.uniqueId}</td>
   </tr>`).join(''):`<tr><td colspan="14" class="empty">暂无数据</td></tr>`;
+  }
   $('#dataTotalCount').textContent=dataRows.length;
   $('#dPageIndex').value=dataPage;
   $('#dPageIndex').max=pages;
@@ -713,15 +757,27 @@ function saveForm(){
   f.channel=f.channels.join('、');f.subBusiness=f.subBusinesses.join('、');const now='2026-08-10 '+new Date().toTimeString().slice(0,8);if(currentMode==='add'){f.id='SC'+Date.now().toString().slice(-9);records.unshift({...deepClone(f),remain:f.inventory,status:'draft',updated:now,operator:'卢堯燚'})}else{const idx=records.findIndex(x=>x.id===currentId);records[idx]={...records[idx],...deepClone(f),updated:now,operator:'卢堯燚'}}saveRecords();toast('保存成功');setTimeout(showList,500)}
 function saveRecords(){localStorage.setItem('smartSubsidyRecords',JSON.stringify(records))}
 function showList(){formView.classList.add('hidden');dataView.classList.add('hidden');listView.classList.remove('hidden');setActiveNav('config');renderList();window.scrollTo(0,0)}
-function showData(){listView.classList.add('hidden');formView.classList.add('hidden');dataView.classList.remove('hidden');setActiveNav('data');renderData();window.scrollTo(0,0)}
+function showData(direct=false){
+  listView.classList.add('hidden');
+  formView.classList.add('hidden');
+  dataView.classList.remove('hidden');
+  setActiveNav(direct?'direct':'data');
+  renderData(direct);
+  window.scrollTo(0,0);
+}
 function openStock(id){const r=records.find(x=>x.id===id);modalRoot.innerHTML=`<div class="modal-mask"><div class="modal"><div class="modal-header">补充库存 <button class="modal-close" data-close>×</button></div><div class="modal-body"><div class="form-row"><label>当前剩余库存:</label><div>${fmtMoney(r.remain)} 元</div></div><div class="form-row"><label class="required">补充金额:</label><div class="input-wrap"><input id="stockAmount" type="number" min="1" placeholder="请输入补充金额"></div></div><div class="form-row"><label>备注:</label><div class="input-wrap"><textarea placeholder="请输入补充原因"></textarea></div></div></div><div class="modal-footer"><button class="btn" data-close>取消</button><button class="btn primary" data-stock-confirm="${id}">确认</button></div></div></div>`;bindModal()}
 function openLog(id){const r=records.find(x=>x.id===id);modalRoot.innerHTML=`<div class="modal-mask"><div class="modal"><div class="modal-header">操作日志 - ${id}<button class="modal-close" data-close>×</button></div><div class="modal-body"><div class="log-item"><div class="log-time">${r.updated}</div><div class="log-title">${r.operator} ${r.status==='draft'?'保存配置':'更新配置'}</div><div class="tip">${r.premiumVersion?'补贴方式':'补贴类型'}：${r.type}；当前状态：${statusLabel(r.status)}</div></div><div class="log-item"><div class="log-time">2026-08-01 10:16:08</div><div class="log-title">系统 创建配置</div><div class="tip">配置编号：${id}</div></div></div><div class="modal-footer"><button class="btn primary" data-close>关闭</button></div></div></div>`;bindModal()}
 function bindModal(){modalRoot.onclick=e=>{if(e.target.dataset.close!==undefined)modalRoot.innerHTML='';if(e.target.dataset.stockConfirm){const n=+$('#stockAmount').value;if(!n||n<=0)return toast('请输入大于0的补充金额',true);const r=records.find(x=>x.id===e.target.dataset.stockConfirm);r.inventory+=n;r.remain+=n;saveRecords();modalRoot.innerHTML='';applyFilter();toast('库存补充成功')}}}
-document.querySelectorAll('[data-nav]').forEach(item=>item.addEventListener('click',()=>item.dataset.nav==='data'?showData():showList()));
+document.querySelectorAll('[data-nav]').forEach(item=>item.addEventListener('click',()=>{
+  if(item.dataset.nav==='config') return showList();
+  showData(item===directMenu);
+}));
 versionSelect.onchange=e=>{
   const editing=!formView.classList.contains('hidden');
   if(editing) syncInputs();
   backendVersion=e.target.value;
+  directMenu.classList.toggle('hidden',backendVersion!=='premium');
+  if(directMenu.classList.contains('active')) return showList();
   if(editing){
     activeGroup=0;
     const form=window.formData;
@@ -740,4 +796,8 @@ versionSelect.onchange=e=>{
     applyFilter();
   }
 };
-renderList();
+if(backendVersion==='premium'&&new URLSearchParams(window.location.search).get('page')==='direct'){
+  showData(true);
+}else{
+  renderList();
+}
